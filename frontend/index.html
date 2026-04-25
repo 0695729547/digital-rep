@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f0f2d" />
+    <title>CoICT Digital Repository</title>
+    <meta name="description" content="CoICT Digital Repository — Discover, share, and manage academic research from the College of ICT, University of Dar es Salaam." />
+
+    <!-- Prevent theme flash -->
+    <script>
+      (function() {
+        const t = localStorage.getItem('theme') || 'dark';
+        document.documentElement.className = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
