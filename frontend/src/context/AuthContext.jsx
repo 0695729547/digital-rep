@@ -1,19 +1,35 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { authAPI } from '../services/api'
 import toast from 'react-hot-toast'
+import { useNavigate } from 'react-router-dom'
 
 const AuthContext = createContext(null)
 
+// Guest user constant
+export const GUEST_USER = {
+  _id: 'guest',
+  name: 'Guest',
+  email: '',
+  role: 'guest',
+  department: '',
+  isGuest: true,
+}
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser]                   = useState(null)
-  const [loading, setLoading]             = useState(true)
+  const navigate = useNavigate()
+  const [user,          setUser]          = useState(null)
+  const [loading,       setLoading]       = useState(true)
   const [notifications, setNotifications] = useState([])
 
-  // Rehydrate from token on mount
   useEffect(() => {
     const token = localStorage.getItem('token')
+    const guestMode = localStorage.getItem('guestMode')
+    if (guestMode === 'true') {
+      setUser(GUEST_USER)
+      setLoading(false)
+      return
+    }
     if (!token) { setLoading(false); return }
-
     authAPI.getMe()
       .then(res => setUser(res.data.user))
       .catch(() => {
@@ -23,22 +39,24 @@ export const AuthProvider = ({ children }) => {
       .finally(() => setLoading(false))
   }, [])
 
-  // Poll for notifications while logged in
   const fetchNotifications = useCallback(async () => {
+    if (!user || user.isGuest) return
     try {
       const res = await authAPI.getNotifications()
       setNotifications(res.data.notifications || [])
     } catch { /* silent */ }
-  }, [])
+  }, [user])
 
   useEffect(() => {
-    if (!user) return
-    fetchNotifications()
-    const interval = setInterval(fetchNotifications, 30_000)
-    return () => clearInterval(interval)
+    if (user && !user.isGuest) {
+      fetchNotifications()
+      const interval = setInterval(fetchNotifications, 30_000)
+      return () => clearInterval(interval)
+    }
   }, [user, fetchNotifications])
 
   const login = async (email, password) => {
+    localStorage.removeItem('guestMode')
     const res = await authAPI.login({ email, password })
     const { token, user: u } = res.data
     localStorage.setItem('token', token)
@@ -48,6 +66,7 @@ export const AuthProvider = ({ children }) => {
   }
 
   const register = async (data) => {
+    localStorage.removeItem('guestMode')
     const res = await authAPI.register(data)
     const { token, user: u } = res.data
     localStorage.setItem('token', token)
@@ -56,11 +75,18 @@ export const AuthProvider = ({ children }) => {
     return u
   }
 
+  const continueAsGuest = () => {
+    localStorage.setItem('guestMode', 'true')
+    setUser(GUEST_USER)
+  }
+
   const logout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+    localStorage.removeItem('guestMode')
     setUser(null)
     setNotifications([])
+    navigate("/login")
     toast.success('Signed out successfully')
   }
 
@@ -73,15 +99,15 @@ export const AuthProvider = ({ children }) => {
   }
 
   const markNotificationRead = async (id) => {
+    if (user?.isGuest) return
     try {
       await authAPI.markNotificationRead(id)
-      setNotifications(prev =>
-        prev.map(n => n._id === id ? { ...n, read: true } : n)
-      )
+      setNotifications(prev => prev.map(n => n._id === id ? { ...n, read: true } : n))
     } catch { /* silent */ }
   }
 
   const markAllRead = async () => {
+    if (user?.isGuest) return
     try {
       await authAPI.markAllRead()
       setNotifications(prev => prev.map(n => ({ ...n, read: true })))
@@ -92,9 +118,8 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{
-      user, loading,
-      notifications, unreadCount,
-      login, register, logout, updateUser,
+      user, loading, notifications, unreadCount,
+      login, register, logout, updateUser, continueAsGuest,
       markNotificationRead, markAllRead, fetchNotifications,
     }}>
       {children}

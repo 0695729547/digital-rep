@@ -252,3 +252,22 @@ exports.getPendingDocuments = asyncHandler(async (req, res) => {
     pagination: { total, page: parseInt(page), pages: Math.ceil(total / parseInt(limit)) }
   });
 });
+
+// @desc  Lecturer: get submissions in their department only
+// @route GET /api/admin/lecturer/submissions
+// @access Lecturer + Admin
+exports.getLecturerSubmissions = require('express-async-handler')(async (req, res) => {
+  const Document = require('../models/Document');
+  const { page = 1, limit = 20, status } = req.query;
+  const query = { department: req.user.department };
+  if (status) query.status = status;
+  const skip = (parseInt(page)-1)*parseInt(limit);
+  const [documents, total] = await Promise.all([
+    Document.find(query)
+      .populate('category','name color icon')
+      .populate('uploadedBy','name email department')
+      .sort({ createdAt:-1 }).skip(skip).limit(parseInt(limit)),
+    Document.countDocuments(query)
+  ]);
+  res.json({ success:true, documents, pagination:{ total, page:parseInt(page), pages:Math.ceil(total/parseInt(limit)) } });
+});

@@ -9,6 +9,7 @@ import {
   Sparkles, FileText, Hash, Shield, GraduationCap, BarChart3,
   Eye, Download, Clock, CheckCircle, Users, Star, Activity,
   BookMarked, ChevronRight, Zap,
+  User, UserPlus, Info   // ✅ ADD THESE
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -55,6 +56,96 @@ const SectionHead = ({ icon: Icon, title, linkTo, linkLabel }) => (
     )}
   </div>
 )
+
+/* ── Guest hero banner ──────────────────────────────────────────── */
+const GuestHero = ({ navigate }) => (
+  <div
+    className="relative rounded-2xl overflow-hidden p-8 sm:p-10"
+    style={{
+      background: 'var(--gradient-mesh)',
+      border: '1px solid var(--border-color)',
+    }}
+  >
+    {/* Background accents */}
+    <div
+      className="absolute inset-0 pointer-events-none"
+      style={{
+        background:
+          'radial-gradient(circle at 20% 60%, rgba(59,130,246,0.1) 0%, transparent 60%)',
+      }}
+    />
+    <div
+      className="absolute right-8 top-8 w-40 h-40 rounded-full animate-float hidden xl:block"
+      style={{
+        background: 'rgba(59,130,246,0.06)',
+        border: '1px solid rgba(59,130,246,0.1)',
+      }}
+    />
+
+    <div className="relative">
+      {/* Badge */}
+      <div className="flex items-center gap-2 mb-2">
+        <span
+          className="badge"
+          style={{
+            background: 'rgba(59,130,246,0.15)',
+            color: '#3b82f6',
+            border: '1px solid rgba(59,130,246,0.3)',
+          }}
+        >
+          <User size={11} /> Guest Access
+        </span>
+      </div>
+
+      {/* Heading */}
+      <h1
+        className="font-display font-bold text-3xl sm:text-4xl mb-3"
+        style={{
+          color: 'var(--text-primary)',
+          fontFamily: 'Syne,sans-serif',
+        }}
+      >
+        Welcome! 👋
+      </h1>
+
+      {/* Description */}
+      <p
+        className="text-sm leading-relaxed max-w-lg mb-7"
+        style={{ color: 'var(--text-secondary)' }}
+      >
+        Explore research papers, browse topics, and see what others are working on.
+        To interact more—like uploading your own work or tracking progress—you’ll
+        need to create an account.
+        <br /><br />
+        For more details about how this repository works, visit the Help section.
+      </p>
+
+      {/* Actions */}
+      <div className="flex flex-wrap gap-3">
+        <button
+          onClick={() => navigate('/search')}
+          className="btn-primary flex items-center gap-2 text-sm"
+        >
+          <Search size={14} /> Browse Research
+        </button>
+
+        <button
+          onClick={e => { e.stopPropagation(); logout(); }}
+          className="btn-secondary flex items-center gap-2 text-sm"
+        >
+          <UserPlus size={14} /> Create Account
+        </button>
+
+        <button
+          onClick={() => navigate('/help')}
+          className="btn-secondary flex items-center gap-2 text-sm"
+        >
+          <Info size={14} /> Help & Guide
+        </button>
+      </div>
+    </div>
+  </div>
+);
 
 /* ── Role-specific hero banners ──────────────────────────────────────────── */
 const StudentHero  = ({ firstName, navigate }) => (
@@ -147,10 +238,10 @@ const AdminHero    = ({ firstName, navigate, pendingCount, totalUsers }) => (
    MAIN DASHBOARD
    ══════════════════════════════════════════════════════════════════════════ */
 export default function DashboardPage() {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const navigate  = useNavigate()
-  const role      = user?.role || 'student'
-  const firstName = user?.name?.split(' ')[0] || 'there'
+  const role = user?.role || 'guest'
+  const firstName = user?.name || 'there'
 
   /* Shared state */
   const [trending,        setTrending]        = useState([])
@@ -169,36 +260,48 @@ export default function DashboardPage() {
   const [loadAdmin,  setLoadAdmin]  = useState(role !== 'student')
   const [loadMine,   setLoadMine]   = useState(true)
 
-  useEffect(() => {
-    /* All roles load these */
-    documentAPI.getTrending()
-      .then(r => setTrending(r.data.documents || []))
-      .finally(() => setLoadTrend(false))
+useEffect(() => {
+  // Always safe for all users (including guest)
+  documentAPI.getTrending()
+    .then(r => setTrending(r.data.documents || []))
+    .finally(() => setLoadTrend(false))
 
-    documentAPI.getRecommendations()
-      .then(r => setRecommended(r.data.recommendations || []))
-      .finally(() => setLoadRec(false))
+  documentAPI.getRecommendations()
+    .then(r => setRecommended(r.data.recommendations || []))
+    .finally(() => setLoadRec(false))
 
-    analyticsAPI.getTrendingTopics()
-      .then(r => setTrendingTopics((r.data.trending || []).slice(0, 16)))
-      .finally(() => setLoadTopics(false))
+  analyticsAPI.getTrendingTopics()
+    .then(r => setTrendingTopics((r.data.trending || []).slice(0, 16)))
+    .finally(() => setLoadTopics(false))
 
-    bookmarkAPI.getAll({ limit: 500 })
-      .then(r => setBookmarkedIds(new Set(r.data.documents?.map(d => d._id) || [])))
+  // ❌ STOP HERE for guests
+  if (!user || !user.role) {
+    setLoadAdmin(false)
+    setLoadMine(false)
+    return
+  }
+
+  // ✅ AUTHENTICATED USERS ONLY BELOW
+
+  bookmarkAPI.getAll({ limit: 500 })
+    .then(r => setBookmarkedIds(new Set(r.data.documents?.map(d => d._id) || [])))
+    .catch(() => {})
+
+  documentAPI.getMyUploads({ limit: 5 })
+    .then(r => setMyUploads(r.data.documents || []))
+    .finally(() => setLoadMine(false))
+
+  // ✅ ADMIN / LECTURER ONLY
+  if (user.role === 'admin' || user.role === 'lecturer') {
+    adminAPI.getStats()
+      .then(r => setAdminStats(r.data.stats))
       .catch(() => {})
+      .finally(() => setLoadAdmin(false))
+  } else {
+    setLoadAdmin(false)
+  }
 
-    documentAPI.getMyUploads({ limit: 5 })
-      .then(r => setMyUploads(r.data.documents || []))
-      .finally(() => setLoadMine(false))
-
-    /* Admin/Lecturer load full stats */
-    if (role === 'admin' || role === 'lecturer') {
-      adminAPI.getStats()
-        .then(r => setAdminStats(r.data.stats))
-        .catch(() => {})
-        .finally(() => setLoadAdmin(false))
-    }
-  }, [role])
+}, [user])
 
   const handleBookmark = async (docId) => {
     try {
@@ -251,6 +354,53 @@ export default function DashboardPage() {
       </section>
     ) : null
   )
+
+
+  /* ── GUEST DASHBOARD ─────────────────────────────────── */
+if (role === 'guest') {
+  return (
+    <div className="page-container py-8 space-y-10 animate-fade-in">
+      <GuestHero navigate={navigate} />
+
+      {/* Optional: show limited browsing content */}
+      <section>
+        <SectionHead
+          icon={Flame}
+          title="Trending Research"
+          linkTo="/search"
+          linkLabel="Explore all"
+        />
+
+        {loadTrend ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <CardSkeleton key={i} />
+            ))}
+          </div>
+        ) : trending.length === 0 ? (
+          <EmptyCard
+            message="No research available yet."
+            cta="Browse Papers"
+            to="/search"
+            icon={FileText}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {trending.slice(0, 3).map(doc => (
+              <DocumentCard key={doc._id} document={doc} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <TrendingTopicsSection
+        topics={trendingTopics}
+        loading={loadTopics}
+        navigate={navigate}
+      />
+    </div>
+  )
+}
 
   /* ── STUDENT DASHBOARD ─────────────────────────────────── */
   if (role === 'student') {
