@@ -1,0 +1,25 @@
+{
+  "name": "coict-repository1",
+  "version": "1.0.0",
+  "description": "A modern, production-ready full-stack academic research repository built for CoICT (College of Information and Communication Technology), University of Dar es Salaam.",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alnayanalbashir4/CoICT-Digital-Repository.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/alnayanalbashir4/CoICT-Digital-Repository/issues"
+  },
+  "homepage": "https://github.com/alnayanalbashir4/CoICT-Digital-Repository#readme",
+  "dependencies": {
+    "express": "^5.2.1"
+  }
+}
